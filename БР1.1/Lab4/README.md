@@ -33,6 +33,34 @@ chmod +x setup-server.sh deploy.sh configure-nginx.sh
 
 ## Запуск приложения
 
+В репозитории есть шаблон `.env.example`. Для локального запуска в PowerShell из папки `БР1.1/Lab4` скопируйте его в `.env` и установите секреты. `.env` намеренно исключён из Git, а Compose автоматически читает его из текущей папки:
+
+```powershell
+Copy-Item .env.example .env
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $rng.GetBytes($bytes)
+    $jwt = [System.BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+    $rng.GetBytes($bytes)
+    $rabbit = [System.BitConverter]::ToString($bytes).Replace('-', '').ToLowerInvariant()
+} finally {
+    $rng.Dispose()
+}
+@("JWT_SECRET=$jwt", "RABBITMQ_PASSWORD=$rabbit") | Set-Content -Encoding ascii .env
+```
+
+Убедитесь, что `.env` существует, и проверьте Compose:
+
+```powershell
+Test-Path .env
+docker compose -f docker-compose.yml config --quiet
+```
+
+Для сервера не копируйте локальный `.env`: при `./deploy.sh` он создаётся там автоматически с отдельными случайными секретами.
+
+После создания локального `.env` запустите приложение. На сервере перед запуском перейдите в папку проекта; `deploy.sh` сам создаст серверный `.env`.
+
 ```bash
 cd ~/rentease/БР1.1/Lab4
 ./deploy.sh
@@ -40,7 +68,7 @@ docker compose --project-name rentease-lab4 -f docker-compose.yml ps
 curl --fail http://127.0.0.1:8050/api/v1/health
 ```
 
-При первом запуске `deploy.sh` создаёт `.env` с криптографически случайными `JWT_SECRET` и `RABBITMQ_PASSWORD` (права `0600`), валидирует Compose и собирает/запускает сервисы. Образы собираются по одному, чтобы снизить пиковую нагрузку на память сервера. Java и Maven на хосте не требуются: образы используют существующие Dockerfile Lab2. Не публикуйте `.env`; повторный запуск сохраняет его и volumes.
+На сервере при первом запуске `deploy.sh` создаёт `.env` с криптографически случайными `JWT_SECRET` и `RABBITMQ_PASSWORD` (права `0600`), валидирует Compose и собирает/запускает сервисы. Образы собираются по одному, чтобы снизить пиковую нагрузку на память сервера. Java и Maven на хосте не требуются: образы используют существующие Dockerfile Lab2. Не публикуйте `.env`; повторный запуск сохраняет его и volumes.
 
 ## Nginx и доступ извне
 
